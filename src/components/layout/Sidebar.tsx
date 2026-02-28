@@ -32,7 +32,7 @@ function Tip({ label, children }: { label: string; children: React.ReactNode }) 
   )
 }
 
-export default function Sidebar() {
+export default function Sidebar({ onMobileClose }: { onMobileClose?: () => void }) {
   const [collapsed, setCollapsed] = useState(false)
   const { session } = useAuth()
 
@@ -40,6 +40,7 @@ export default function Sidebar() {
   const initial = email[0]?.toUpperCase() ?? '?'
 
   const handleLogout = async () => {
+    onMobileClose?.()
     await supabase.auth.signOut()
   }
 
@@ -96,6 +97,7 @@ export default function Sidebar() {
           const link = (
             <NavLink
               to={to}
+              onClick={() => onMobileClose?.()}
               className={({ isActive }) =>
                 cn(
                   'flex items-center rounded-lg text-sm font-medium transition-colors duration-150',

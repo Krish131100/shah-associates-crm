@@ -364,7 +364,7 @@ function ClientFormDialog({
         </DialogHeader>
 
         <form onSubmit={handleSubmit} noValidate className="pt-1">
-          <div className={showServices ? 'grid grid-cols-2 gap-x-6 gap-y-0' : 'space-y-4'}>
+          <div className={showServices ? 'grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-0' : 'space-y-4'}>
 
             {/* ── Left column: client fields ─────────────────────────── */}
             <div className="space-y-4">
@@ -640,19 +640,20 @@ export default function ClientsPage() {
   return (
     <div className="space-y-6">
       {/* ── Page Header ──────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Clients</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-gray-900">Clients</h1>
           <p className="text-sm text-gray-500 mt-0.5">Manage your client portfolio</p>
         </div>
         <Button onClick={openAddForm} className="gap-2 flex-shrink-0">
           <Plus className="w-4 h-4" />
-          Add Client
+          <span className="hidden sm:inline">Add Client</span>
+          <span className="sm:hidden">Add</span>
         </Button>
       </div>
 
       {/* ── Stats ────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           icon={Users}
           label="Total Clients"

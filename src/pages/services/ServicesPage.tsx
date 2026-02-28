@@ -580,19 +580,20 @@ export default function ServicesPage() {
   return (
     <div className="space-y-6">
       {/* ── Page Header ──────────────────────────────────────────────────── */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-gray-900">Services</h1>
+          <h1 className="text-xl md:text-2xl font-bold text-gray-900">Services</h1>
           <p className="text-sm text-gray-500 mt-0.5">Define and manage your service catalog</p>
         </div>
         <Button onClick={openAdd} className="gap-2 flex-shrink-0">
           <Plus className="w-4 h-4" />
-          Add Service
+          <span className="hidden sm:inline">Add Service</span>
+          <span className="sm:hidden">Add</span>
         </Button>
       </div>
 
       {/* ── Stats ────────────────────────────────────────────────────────── */}
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <StatCard
           icon={Layers}
           label="Total Services"

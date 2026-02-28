@@ -44,35 +44,37 @@ export default function TeamPage() {
   return (
     <div className="space-y-6">
       {/* ── Header ── */}
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Team</h1>
+          <h1 className="text-xl md:text-2xl font-semibold text-gray-900">Team</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Manage your team members and their access
           </p>
         </div>
         {isAdmin && (
-          <Button onClick={() => setInviteOpen(true)} className="gap-2">
+          <Button onClick={() => setInviteOpen(true)} className="gap-2 shrink-0">
             <UserPlus className="h-4 w-4" />
-            Invite Member
+            <span className="hidden sm:inline">Invite Member</span>
+            <span className="sm:hidden">Invite</span>
           </Button>
         )}
       </div>
 
       {/* ── Role legend ── */}
-      <div className="flex items-center gap-6 text-sm text-gray-500">
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6 text-sm text-gray-500">
         <div className="flex items-center gap-1.5">
-          <Shield className="h-4 w-4 text-indigo-600" />
+          <Shield className="h-4 w-4 text-indigo-600 shrink-0" />
           <span><span className="font-medium text-gray-700">Admin</span> — full access, can invite &amp; deactivate members</span>
         </div>
         <div className="flex items-center gap-1.5">
-          <ShieldCheck className="h-4 w-4 text-gray-400" />
+          <ShieldCheck className="h-4 w-4 text-gray-400 shrink-0" />
           <span><span className="font-medium text-gray-700">Sub-Admin</span> — full access to all data, cannot manage team</span>
         </div>
       </div>
 
       {/* ── Members table ── */}
       <div className="rounded-lg border border-gray-200 bg-white overflow-hidden">
+        <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-100 bg-gray-50">
@@ -190,6 +192,7 @@ export default function TeamPage() {
             )}
           </tbody>
         </table>
+        </div>
       </div>
 
       {/* ── Invite Member dialog ── */}

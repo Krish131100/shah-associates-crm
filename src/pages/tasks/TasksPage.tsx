@@ -522,7 +522,7 @@ function SummaryBar({
   const thisMonthTotal = isCurrentYear ? monthlyRows.length : 0
 
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
         <CheckCircle2 className="h-5 w-5 text-green-500 shrink-0" />
         <div>
@@ -771,9 +771,9 @@ export default function TasksPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Task Tracker</h1>
+          <h1 className="text-xl md:text-2xl font-semibold text-gray-900">Task Tracker</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Track completion status for all client services
           </p>
@@ -806,7 +806,7 @@ export default function TasksPage() {
 
       {/* Summary stats */}
       {isLoading ? (
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           {[...Array(3)].map((_, i) => (
             <Skeleton key={i} className="h-20 rounded-xl" />
           ))}

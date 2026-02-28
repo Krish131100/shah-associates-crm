@@ -855,9 +855,9 @@ export default function FeesPage() {
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold text-gray-900">Fees Tracker</h1>
+          <h1 className="text-xl md:text-2xl font-semibold text-gray-900">Fees Tracker</h1>
           <p className="text-sm text-muted-foreground mt-0.5">
             Track payment status for all client services
           </p>
