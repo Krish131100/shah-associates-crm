@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
   ArrowLeft,
-  Building2,
   User,
   Users,
   Calendar,
@@ -632,6 +631,7 @@ export default function ClientDetailPage() {
   )
 
   function handleToggle() {
+    if (!client) return
     toggleStatus.mutate(
       { id: client.id, is_active: !client.is_active },
       { onSuccess: () => setIsConfirmOpen(false) }

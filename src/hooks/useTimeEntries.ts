@@ -61,7 +61,7 @@ export function useTimeEntries(filters: TimeEntryFilters = {}) {
 
       const { data, error } = await q
       if (error) throw error
-      return data as TimeEntryRow[]
+      return data as unknown as TimeEntryRow[]
     },
   })
 }

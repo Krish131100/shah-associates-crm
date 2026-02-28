@@ -97,7 +97,7 @@ export function useClientTimeEntries(clientId: string) {
         .order('date', { ascending: false })
         .limit(8)
       if (error) throw error
-      return data as ClientTimeEntry[]
+      return data as unknown as ClientTimeEntry[]
     },
   })
 }
