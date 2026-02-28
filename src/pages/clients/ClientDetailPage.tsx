@@ -17,6 +17,7 @@ import {
   CheckSquare,
   Plus,
   Trash2,
+  Check,
 } from 'lucide-react'
 import {
   useClientDetail,
@@ -30,8 +31,9 @@ import {
 } from '@/hooks/useClients'
 import {
   useActiveServices,
-  useAssignService,
   useUnassignService,
+  useBulkAssignServices,
+  useUpdateAssignmentFee,
 } from '@/hooks/useServices'
 import type { Service } from '@/types'
 import { Button } from '@/components/ui/button'
@@ -147,139 +149,254 @@ function AssignServiceDialog({
   activeServices: Service[]
   alreadyAssignedIds: Set<string>
 }) {
-  const assignService = useAssignService()
-  const [selectedId, setSelectedId] = useState('')
-  const [customFee, setCustomFee] = useState('')
-  const [error, setError] = useState('')
+  const bulkAssign = useBulkAssignServices()
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
 
-  // Sync on open
   const [lastOpen, setLastOpen] = useState(false)
   if (open !== lastOpen) {
     setLastOpen(open)
-    if (open) {
-      setSelectedId('')
-      setCustomFee('')
-      setError('')
-    }
+    if (open) setSelectedIds(new Set())
   }
 
   const available = activeServices.filter((s) => !alreadyAssignedIds.has(s.id))
-  const selectedService = available.find((s) => s.id === selectedId) ?? null
+  const allSelected = available.length > 0 && selectedIds.size === available.length
+
+  function toggleService(id: string) {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleAll() {
+    if (allSelected) {
+      setSelectedIds(new Set())
+    } else {
+      setSelectedIds(new Set(available.map((s) => s.id)))
+    }
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!selectedId) {
-      setError('Please select a service')
-      return
-    }
-    const parsedFee = customFee.trim() ? parseFloat(customFee) : null
-    if (customFee.trim() && (isNaN(parsedFee!) || parsedFee! < 0)) {
-      setError('Please enter a valid fee')
-      return
-    }
-    setError('')
-    assignService.mutate(
-      { client_id: clientId, service_id: selectedId, custom_fee: parsedFee },
+    if (selectedIds.size === 0) return
+    bulkAssign.mutate(
+      { client_id: clientId, service_ids: [...selectedIds] },
       { onSuccess: onClose }
     )
   }
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-sm">
+      <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Assign Service</DialogTitle>
+          <DialogTitle>Assign Services</DialogTitle>
           <DialogDescription>
-            Choose a service to assign to this client. Optionally set a custom fee.
+            Select one or more services to assign at their default fee.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
+        <form onSubmit={handleSubmit} noValidate className="space-y-3 pt-1">
           {available.length === 0 ? (
-            <div className="text-center py-4">
-              <Briefcase className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-              <p className="text-sm text-gray-500">All active services are already assigned</p>
-            </div>
+            <>
+              <div className="text-center py-6">
+                <Briefcase className="w-8 h-8 text-gray-300 mx-auto mb-2" />
+                <p className="text-sm text-gray-500">All active services are already assigned</p>
+              </div>
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={onClose}>
+                  Close
+                </Button>
+              </DialogFooter>
+            </>
           ) : (
             <>
-              <div className="space-y-1.5">
-                <Label>Service</Label>
-                <Select
-                  value={selectedId || '__none__'}
-                  onValueChange={(v) => {
-                    setSelectedId(v === '__none__' ? '' : v)
-                    setError('')
-                  }}
+              <div className="flex items-center justify-between px-0.5">
+                <span className="text-xs text-gray-500">
+                  {available.length} service{available.length !== 1 ? 's' : ''} available
+                </span>
+                <button
+                  type="button"
+                  onClick={toggleAll}
+                  className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
                 >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a service…" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__none__">
-                      <span className="text-gray-400">Select a service…</span>
-                    </SelectItem>
-                    {available.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {error && <p className="text-xs text-red-500">{error}</p>}
+                  {allSelected ? 'Deselect all' : 'Select all'}
+                </button>
               </div>
 
-              {selectedService && (
-                <div className="rounded-lg bg-indigo-50/60 border border-indigo-100 px-3 py-2 text-xs text-indigo-700">
-                  Default fee:{' '}
-                  <span className="font-semibold">
-                    ${selectedService.default_fee.toLocaleString('en-US')}
-                  </span>{' '}
-                  · {selectedService.frequency === 'one_time' ? 'One-time' : selectedService.frequency === 'monthly' ? 'Monthly' : 'Yearly'}
-                </div>
+              <div className="border border-gray-200 rounded-lg overflow-y-auto max-h-56">
+                {available.map((s, i) => {
+                  const checked = selectedIds.has(s.id)
+                  const freqColor =
+                    s.frequency === 'monthly'
+                      ? 'bg-indigo-50 text-indigo-700'
+                      : s.frequency === 'yearly'
+                      ? 'bg-amber-50 text-amber-700'
+                      : 'bg-slate-50 text-slate-600'
+                  return (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => toggleService(s.id)}
+                      className={`w-full flex items-center gap-3 px-3 py-2.5 text-left transition-colors ${
+                        i < available.length - 1 ? 'border-b border-gray-100' : ''
+                      } ${checked ? 'bg-indigo-50/60' : 'hover:bg-gray-50'}`}
+                    >
+                      <div
+                        className={`w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors ${
+                          checked ? 'bg-indigo-600 border-indigo-600' : 'border-gray-300 bg-white'
+                        }`}
+                      >
+                        {checked && <Check className="w-2.5 h-2.5 text-white" />}
+                      </div>
+                      <span className="text-sm font-medium text-gray-800 flex-1 min-w-0 truncate">
+                        {s.name}
+                      </span>
+                      <span className={`text-xs px-2 py-0.5 rounded font-medium flex-shrink-0 ${freqColor}`}>
+                        {s.frequency === 'monthly'
+                          ? 'Monthly'
+                          : s.frequency === 'yearly'
+                          ? 'Yearly'
+                          : 'One-time'}
+                      </span>
+                      <span className="text-xs text-gray-400 flex-shrink-0 w-16 text-right">
+                        ${s.default_fee.toLocaleString('en-US')}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+
+              {selectedIds.size > 0 && (
+                <p className="text-xs text-indigo-600 font-medium px-0.5">
+                  {selectedIds.size} service{selectedIds.size !== 1 ? 's' : ''} selected
+                </p>
               )}
 
-              <div className="space-y-1.5">
-                <Label htmlFor="asd_custom_fee">Custom Fee (optional)</Label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none font-medium">
-                    $
-                  </span>
-                  <Input
-                    id="asd_custom_fee"
-                    type="number"
-                    min="0"
-                    step="1"
-                    placeholder={
-                      selectedService
-                        ? selectedService.default_fee.toString()
-                        : 'Leave blank to use default'
-                    }
-                    value={customFee}
-                    onChange={(e) => setCustomFee(e.target.value)}
-                    className="pl-7"
-                  />
-                </div>
-                <p className="text-xs text-gray-400">Leave blank to use the service default fee.</p>
-              </div>
-
               <DialogFooter className="pt-1">
-                <Button type="button" variant="outline" onClick={onClose} disabled={assignService.isPending}>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClose}
+                  disabled={bulkAssign.isPending}
+                >
                   Cancel
                 </Button>
-                <Button type="submit" disabled={assignService.isPending || !selectedId}>
-                  {assignService.isPending ? 'Assigning…' : 'Assign Service'}
+                <Button type="submit" disabled={bulkAssign.isPending || selectedIds.size === 0}>
+                  {bulkAssign.isPending
+                    ? 'Assigning…'
+                    : selectedIds.size > 0
+                    ? `Assign (${selectedIds.size})`
+                    : 'Assign'}
                 </Button>
               </DialogFooter>
             </>
           )}
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
 
-          {available.length === 0 && (
-            <DialogFooter>
-              <Button type="button" variant="outline" onClick={onClose}>
-                Close
-              </Button>
-            </DialogFooter>
-          )}
+// ─── Edit Fee Dialog ──────────────────────────────────────────────────────────
+
+type EditFeeTarget = {
+  assignmentId: string
+  serviceName: string
+  defaultFee: number
+  currentCustomFee: number | null
+}
+
+function EditFeeDialog({
+  target,
+  onClose,
+  clientId,
+}: {
+  target: EditFeeTarget | null
+  onClose: () => void
+  clientId: string
+}) {
+  const updateFee = useUpdateAssignmentFee()
+  const [feeInput, setFeeInput] = useState('')
+  const [error, setError] = useState('')
+
+  const [lastTarget, setLastTarget] = useState<EditFeeTarget | null>(null)
+  if (target !== lastTarget) {
+    setLastTarget(target)
+    if (target) {
+      setFeeInput(target.currentCustomFee != null ? target.currentCustomFee.toString() : '')
+      setError('')
+    }
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    if (!target) return
+    const trimmed = feeInput.trim()
+    const parsed = trimmed ? parseFloat(trimmed) : null
+    if (trimmed && (isNaN(parsed!) || parsed! < 0)) {
+      setError('Please enter a valid amount')
+      return
+    }
+    setError('')
+    updateFee.mutate(
+      { assignment_id: target.assignmentId, custom_fee: parsed, client_id: clientId },
+      { onSuccess: onClose }
+    )
+  }
+
+  return (
+    <Dialog open={!!target} onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-xs">
+        <DialogHeader>
+          <DialogTitle>Edit Fee</DialogTitle>
+          <DialogDescription>
+            Override the fee for{' '}
+            <span className="font-medium text-gray-800">{target?.serviceName}</span> for this
+            client only.
+          </DialogDescription>
+        </DialogHeader>
+        <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
+          <div className="rounded-lg bg-gray-50 border border-gray-100 px-3 py-2 text-xs text-gray-600">
+            Default fee:{' '}
+            <span className="font-semibold">
+              ${target?.defaultFee.toLocaleString('en-US')}
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="ef_fee">Custom Fee</Label>
+            <div className="relative">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none font-medium">
+                $
+              </span>
+              <Input
+                id="ef_fee"
+                type="number"
+                min="0"
+                step="1"
+                placeholder={target?.defaultFee.toString() ?? '0'}
+                value={feeInput}
+                onChange={(e) => { setFeeInput(e.target.value); setError('') }}
+                className="pl-7"
+              />
+            </div>
+            {error ? (
+              <p className="text-xs text-red-500">{error}</p>
+            ) : (
+              <p className="text-xs text-gray-400">
+                Leave blank to revert to the default service fee.
+              </p>
+            )}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose} disabled={updateFee.isPending}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={updateFee.isPending}>
+              {updateFee.isPending ? 'Saving…' : 'Save Fee'}
+            </Button>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
@@ -481,6 +598,7 @@ export default function ClientDetailPage() {
   const [isConfirmOpen, setIsConfirmOpen] = useState(false)
   const [isAssignOpen, setIsAssignOpen] = useState(false)
   const [unassignTarget, setUnassignTarget] = useState<{ id: string; name: string } | null>(null)
+  const [editFeeTarget, setEditFeeTarget] = useState<EditFeeTarget | null>(null)
 
   // ── Loading state ──────────────────────────────────────────────────────────
   if (isLoading) return <PageSkeleton />
@@ -784,7 +902,7 @@ export default function ClientDetailPage() {
                   <th className="text-left text-xs font-semibold text-gray-400 uppercase tracking-wide px-5 py-3">
                     Status
                   </th>
-                  <th className="px-5 py-3 w-[48px]" />
+                  <th className="px-5 py-3 w-[80px]" />
                 </tr>
               </thead>
               <tbody>
@@ -842,18 +960,34 @@ export default function ClientDetailPage() {
                       </td>
                       <td className="px-5 py-3.5">
                         {cs.is_active && (
-                          <button
-                            onClick={() =>
-                              setUnassignTarget({
-                                id: cs.id,
-                                name: cs.service?.name ?? 'this service',
-                              })
-                            }
-                            className="p-1 rounded-md text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors opacity-0 group-hover:opacity-100"
-                            title="Remove service from client"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          <div className="flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <button
+                              onClick={() =>
+                                setEditFeeTarget({
+                                  assignmentId: cs.id,
+                                  serviceName: cs.service?.name ?? 'Service',
+                                  defaultFee: cs.service?.default_fee ?? 0,
+                                  currentCustomFee: cs.custom_fee,
+                                })
+                              }
+                              className="p-1 rounded-md text-gray-300 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+                              title="Edit fee"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              onClick={() =>
+                                setUnassignTarget({
+                                  id: cs.id,
+                                  name: cs.service?.name ?? 'this service',
+                                })
+                              }
+                              className="p-1 rounded-md text-gray-300 hover:text-red-500 hover:bg-red-50 transition-colors"
+                              title="Remove service from client"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -967,6 +1101,13 @@ export default function ClientDetailPage() {
         clientId={client.id}
         activeServices={activeServices}
         alreadyAssignedIds={alreadyAssignedIds}
+      />
+
+      {/* ── Edit Fee Dialog ───────────────────────────────────────────────── */}
+      <EditFeeDialog
+        target={editFeeTarget}
+        onClose={() => setEditFeeTarget(null)}
+        clientId={client.id}
       />
 
       {/* ── Confirm Unassign Dialog ───────────────────────────────────────── */}

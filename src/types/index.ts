@@ -2,7 +2,7 @@ export interface Profile {
   id: string
   email: string
   full_name: string
-  role: 'owner' | 'member'
+  role: 'admin' | 'sub_admin'
   is_active: boolean
   created_at: string
 }

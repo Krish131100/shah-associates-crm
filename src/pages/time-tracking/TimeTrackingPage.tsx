@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { useAuth } from '@/context/AuthContext'
 import {
   useTimeEntries,
@@ -48,11 +48,12 @@ import {
   Cell,
   LabelList,
 } from 'recharts'
-import { Pencil, Trash2, Clock, X } from 'lucide-react'
+import { Pencil, Trash2, Clock, X, ChevronLeft, ChevronRight } from 'lucide-react'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 const today = new Date().toISOString().split('T')[0]
+const PAGE_SIZE = 10
 
 function fmtDuration(minutes: number): string {
   const h = Math.floor(minutes / 60)
@@ -143,6 +144,7 @@ export default function TimeTrackingPage() {
   const { session } = useAuth()
 
   const [filters, setFilters] = useState<TimeEntryFilters>({})
+  const [page, setPage] = useState(0)
   const [form, setForm] = useState<AddFormState>(emptyForm)
   const [editEntry, setEditEntry] = useState<TimeEntryRow | null>(null)
   const [editForm, setEditForm] = useState<TimeEntryInput>({ client_id: '', service_id: '', date: today, minutes: 0, notes: null })
@@ -154,7 +156,6 @@ export default function TimeTrackingPage() {
   const { data: services = [] } = useActiveServicesSimple()
   const { data: entries = [], isLoading: entriesLoading } = useTimeEntries(filters)
   const { data: chartData, isLoading: chartLoading } = useTimeChartData()
-
   // Client-scoped services for add form and edit dialog
   const { data: addFormServices = [], isLoading: addServicesLoading } = useClientServices(form.client_id || undefined)
   const { data: editFormServices = [], isLoading: editServicesLoading } = useClientServices(editForm.client_id || undefined)
@@ -164,6 +165,16 @@ export default function TimeTrackingPage() {
   const deleteMutation = useDeleteTimeEntry()
 
   const hasFilters = !!(filters.client_id || filters.service_id || filters.date_from || filters.date_to)
+
+  // Reset to page 1 whenever filters change
+  useEffect(() => {
+    setPage(0)
+  }, [filters])
+
+  // Derived values
+  const totalMinutes = entries.reduce((s, e) => s + e.minutes, 0)
+  const totalPages = Math.ceil(entries.length / PAGE_SIZE)
+  const pagedEntries = entries.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
 
   function handleAddSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -415,6 +426,24 @@ export default function TimeTrackingPage() {
         )}
       </div>
 
+      {/* Summary strip */}
+      {!entriesLoading && entries.length > 0 && (
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">
+            <span className="font-semibold text-gray-800">{entries.length}</span>{' '}
+            {entries.length === 1 ? 'entry' : 'entries'}
+            {' · '}
+            <span className="font-semibold text-indigo-700">{fmtDuration(totalMinutes)}</span>
+            {' '}total
+          </span>
+          {totalPages > 1 && (
+            <span className="text-xs text-muted-foreground">
+              Page {page + 1} of {totalPages}
+            </span>
+          )}
+        </div>
+      )}
+
       {/* Entry Table */}
       <Card>
         <CardContent className="p-0">
@@ -447,7 +476,7 @@ export default function TimeTrackingPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y">
-                  {entries.map((entry) => (
+                  {pagedEntries.map((entry) => (
                     <tr key={entry.id} className="hover:bg-gray-50/50 transition-colors">
                       <td className="px-4 py-3 whitespace-nowrap text-gray-600">
                         {new Date(entry.date + 'T00:00:00Z').toLocaleDateString('en-IN', {
@@ -499,6 +528,39 @@ export default function TimeTrackingPage() {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {/* Pagination bar */}
+          {!entriesLoading && totalPages > 1 && (
+            <div className="flex items-center justify-between px-4 py-3 border-t text-sm bg-gray-50/40">
+              <span className="text-muted-foreground text-xs">
+                Showing {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, entries.length)} of {entries.length} entries
+              </span>
+              <div className="flex items-center gap-1.5">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => setPage((p) => p - 1)}
+                  disabled={page === 0}
+                >
+                  <ChevronLeft className="h-3 w-3" />
+                  Prev
+                </Button>
+                <span className="text-xs text-muted-foreground px-1">
+                  {page + 1} / {totalPages}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 gap-1 text-xs"
+                  onClick={() => setPage((p) => p + 1)}
+                  disabled={page >= totalPages - 1}
+                >
+                  Next
+                  <ChevronRight className="h-3 w-3" />
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>

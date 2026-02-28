@@ -194,3 +194,25 @@ export function useUpsertFeeRecord() {
     onError: (e: Error) => toast.error(e.message || 'Failed to update fee record'),
   })
 }
+
+// ─── Client fee summary (used on Time Tracking page for cross-reference) ──────
+
+export function useClientFeeSummary(client_id: string | undefined) {
+  return useQuery<{ collected: number; unpaidCount: number }>({
+    queryKey: ['fee_summary', client_id],
+    enabled: !!client_id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('fee_records')
+        .select('is_paid, amount')
+        .eq('client_id', client_id!)
+      if (error) throw error
+      const rows = (data ?? []) as { is_paid: boolean; amount: number | null }[]
+      const collected = rows
+        .filter((r) => r.is_paid && r.amount != null)
+        .reduce((s, r) => s + (r.amount ?? 0), 0)
+      const unpaidCount = rows.filter((r) => !r.is_paid).length
+      return { collected, unpaidCount }
+    },
+  })
+}

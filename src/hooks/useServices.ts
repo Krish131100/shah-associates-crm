@@ -172,6 +172,81 @@ export function useAssignService() {
   })
 }
 
+// Assign multiple services to a client at default fee (bulk)
+export function useBulkAssignServices() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      client_id,
+      service_ids,
+    }: {
+      client_id: string
+      service_ids: string[]
+    }) => {
+      for (const service_id of service_ids) {
+        const { data: existing, error: checkError } = await supabase
+          .from('client_services')
+          .select('id')
+          .eq('client_id', client_id)
+          .eq('service_id', service_id)
+          .maybeSingle()
+        if (checkError) throw checkError
+
+        if (existing) {
+          const { error } = await supabase
+            .from('client_services')
+            .update({ is_active: true, custom_fee: null })
+            .eq('id', existing.id)
+          if (error) throw error
+        } else {
+          const { error } = await supabase
+            .from('client_services')
+            .insert({ client_id, service_id, custom_fee: null, is_active: true })
+          if (error) throw error
+        }
+      }
+    },
+    onSuccess: (_, variables) => {
+      qc.invalidateQueries({ queryKey: ['services'] })
+      qc.invalidateQueries({ queryKey: ['clients'] })
+      qc.invalidateQueries({ queryKey: ['clients', variables.client_id] })
+      const count = variables.service_ids.length
+      toast.success(`${count} service${count !== 1 ? 's' : ''} assigned`)
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to assign services')
+    },
+  })
+}
+
+// Update the custom fee for a specific client-service assignment
+export function useUpdateAssignmentFee() {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      assignment_id,
+      custom_fee,
+    }: {
+      assignment_id: string
+      custom_fee: number | null
+      client_id: string // for cache invalidation
+    }) => {
+      const { error } = await supabase
+        .from('client_services')
+        .update({ custom_fee })
+        .eq('id', assignment_id)
+      if (error) throw error
+    },
+    onSuccess: (_, variables) => {
+      qc.invalidateQueries({ queryKey: ['clients', variables.client_id] })
+      toast.success('Fee updated')
+    },
+    onError: (error: Error) => {
+      toast.error(error.message || 'Failed to update fee')
+    },
+  })
+}
+
 // Remove a service assignment from a client (soft delete)
 export function useUnassignService() {
   const qc = useQueryClient()

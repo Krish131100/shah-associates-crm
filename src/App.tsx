@@ -2,8 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { Toaster } from '@/components/ui/sonner'
 import { AuthProvider, useAuth } from '@/context/AuthContext'
+import SetPasswordOverlay from '@/components/auth/SetPasswordOverlay'
 import PageShell from '@/components/layout/PageShell'
 import LoginPage from '@/pages/auth/LoginPage'
+import DashboardPage from '@/pages/dashboard/DashboardPage'
 import ClientsPage from '@/pages/clients/ClientsPage'
 import ClientDetailPage from '@/pages/clients/ClientDetailPage'
 import ServicesPage from '@/pages/services/ServicesPage'
@@ -22,7 +24,8 @@ const queryClient = new QueryClient({
 })
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
-  const { session, loading } = useAuth()
+  const { session, loading, needsPasswordSetup } = useAuth()
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
@@ -30,7 +33,12 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
       </div>
     )
   }
+
   if (!session) return <Navigate to="/login" replace />
+
+  // Invited user must set a password before accessing the app
+  if (needsPasswordSetup) return <SetPasswordOverlay />
+
   return <>{children}</>
 }
 
@@ -55,7 +63,8 @@ export default function App() {
               path="/"
               element={<RequireAuth><PageShell /></RequireAuth>}
             >
-              <Route index element={<Navigate to="/clients" replace />} />
+              <Route index element={<Navigate to="/dashboard" replace />} />
+              <Route path="dashboard" element={<DashboardPage />} />
               <Route path="clients" element={<ClientsPage />} />
               <Route path="clients/:id" element={<ClientDetailPage />} />
               <Route path="services" element={<ServicesPage />} />

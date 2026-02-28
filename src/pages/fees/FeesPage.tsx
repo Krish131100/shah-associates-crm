@@ -35,7 +35,7 @@ import {
   CheckCircle,
   XCircle,
   DollarSign,
-  Search,
+  AlertCircle,
   X,
 } from 'lucide-react'
 
@@ -534,22 +534,23 @@ function OneTimeTable({
 // ─── Summary bar ──────────────────────────────────────────────────────────────
 
 function SummaryBar({
-  records,
-  oneTimeRecords,
+  recordsList,
 }: {
-  records: Record<string, FeeRecordCell>
-  oneTimeRecords: Record<string, OTRecord>
+  recordsList: FeeRecordCell[]
 }) {
-  const allValues = [...Object.values(records), ...Object.values(oneTimeRecords)]
-  const paid = allValues.filter((r) => r.is_paid).length
-  const unpaid = allValues.filter((r) => !r.is_paid).length
-  const hasAmounts = allValues.some((r) => r.is_paid && r.amount != null)
-  const collected = hasAmounts
-    ? allValues.filter((r) => r.is_paid && r.amount != null).reduce((s, r) => s + (r.amount ?? 0), 0)
-    : 0
+  const paid = recordsList.filter((r) => r.is_paid).length
+  const unpaid = recordsList.filter((r) => !r.is_paid).length
+  const collected = recordsList
+    .filter((r) => r.is_paid && r.amount != null)
+    .reduce((s, r) => s + (r.amount ?? 0), 0)
+  const outstanding = recordsList
+    .filter((r) => !r.is_paid && r.amount != null)
+    .reduce((s, r) => s + (r.amount ?? 0), 0)
+  const hasCollected = recordsList.some((r) => r.is_paid && r.amount != null)
+  const hasOutstanding = recordsList.some((r) => !r.is_paid && r.amount != null)
 
   return (
-    <div className="grid grid-cols-3 gap-4">
+    <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
       <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
         <CheckCircle className="h-5 w-5 text-green-500 shrink-0" />
         <div>
@@ -568,9 +569,18 @@ function SummaryBar({
         <DollarSign className="h-5 w-5 text-indigo-500 shrink-0" />
         <div>
           <p className="text-2xl font-semibold text-gray-900">
-            {hasAmounts ? fmtCurrency(collected) : '—'}
+            {hasCollected ? fmtCurrency(collected) : '—'}
           </p>
           <p className="text-xs text-muted-foreground">Collected</p>
+        </div>
+      </div>
+      <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-4 flex items-center gap-3">
+        <AlertCircle className="h-5 w-5 text-orange-400 shrink-0" />
+        <div>
+          <p className="text-2xl font-semibold text-gray-900">
+            {hasOutstanding ? fmtCurrency(outstanding) : '—'}
+          </p>
+          <p className="text-xs text-muted-foreground">Outstanding</p>
         </div>
       </div>
     </div>
@@ -753,8 +763,8 @@ export default function FeesPage() {
   const [selectedCell, setSelectedCell] = useState<SelectedCell | null>(null)
 
   // Filters
-  const [search, setSearch] = useState('')
   const [filterClientId, setFilterClientId] = useState('')
+  const [filterServiceId, setFilterServiceId] = useState('')
 
   // Collapsible sections (all open by default)
   const [oneTimeOpen, setOneTimeOpen] = useState(false)
@@ -787,16 +797,24 @@ export default function FeesPage() {
     return result.sort((a, b) => a.name.localeCompare(b.name))
   }, [monthlyRows, yearlyRows, oneTimeRows])
 
+  // Unique services for filter dropdown
+  const allServices = useMemo(() => {
+    const seen = new Set<string>()
+    const result: { id: string; name: string }[] = []
+    for (const row of [...monthlyRows, ...yearlyRows, ...oneTimeRows]) {
+      if (!seen.has(row.service_id)) {
+        seen.add(row.service_id)
+        result.push({ id: row.service_id, name: row.service_name })
+      }
+    }
+    return result.sort((a, b) => a.name.localeCompare(b.name))
+  }, [monthlyRows, yearlyRows, oneTimeRows])
+
   function applyFilter(rows: FeeGridRow[]): FeeGridRow[] {
-    const q = search.toLowerCase().trim()
     return rows.filter((row) => {
-      const matchSearch =
-        !q ||
-        row.client_name.toLowerCase().includes(q) ||
-        row.client_code.toLowerCase().includes(q) ||
-        row.service_name.toLowerCase().includes(q)
       const matchClient = !filterClientId || row.client_id === filterClientId
-      return matchSearch && matchClient
+      const matchService = !filterServiceId || row.service_id === filterServiceId
+      return matchClient && matchService
     })
   }
 
@@ -804,14 +822,34 @@ export default function FeesPage() {
   const filteredYearly = applyFilter(yearlyRows)
   const filteredOneTime = applyFilter(oneTimeRows)
 
+  // Flat list of fee records for the currently visible rows — drives the summary bar
+  const filteredRecordsList = useMemo<FeeRecordCell[]>(() => {
+    const result: FeeRecordCell[] = []
+    for (const row of filteredMonthly) {
+      for (const m of MONTHS) {
+        const key = recordKey(row.client_id, row.service_id, year, m)
+        if (records[key]) result.push(records[key])
+      }
+    }
+    for (const row of filteredYearly) {
+      const key = recordKey(row.client_id, row.service_id, year, null)
+      if (records[key]) result.push(records[key])
+    }
+    for (const row of filteredOneTime) {
+      const k = otKey(row.client_id, row.service_id)
+      if (oneTimeRecords[k]) result.push(oneTimeRecords[k])
+    }
+    return result
+  }, [filteredMonthly, filteredYearly, filteredOneTime, records, oneTimeRecords, year])
+
   // Reset pages when filter changes
   useEffect(() => {
     setMonthlyPage(0)
     setYearlyPage(0)
     setOneTimePage(0)
-  }, [search, filterClientId])
+  }, [filterClientId, filterServiceId])
 
-  const hasFilter = !!search || !!filterClientId
+  const hasFilter = !!filterClientId || !!filterServiceId
   const yearlyCols: GridColumn[] = [{ key: 'year', label: String(year), month: null }]
 
   return (
@@ -852,50 +890,57 @@ export default function FeesPage() {
 
       {/* Summary stats */}
       {isLoading ? (
-        <div className="grid grid-cols-3 gap-4">
-          {[...Array(3)].map((_, i) => (
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {[...Array(4)].map((_, i) => (
             <Skeleton key={i} className="h-20 rounded-xl" />
           ))}
         </div>
       ) : (
-        <SummaryBar records={records} oneTimeRecords={oneTimeRecords} />
+        <SummaryBar recordsList={filteredRecordsList} />
       )}
 
       {/* Filter bar */}
       <div className="flex flex-wrap gap-3 items-end">
-        <div className="relative flex-1 min-w-[180px] max-w-xs">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            className="pl-9 h-9 text-sm"
-            placeholder="Search client or service…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="space-y-1">
+          <Select
+            value={filterClientId || '__all__'}
+            onValueChange={(v) => setFilterClientId(v === '__all__' ? '' : v)}
+          >
+            <SelectTrigger className="w-48 h-8 text-sm">
+              <SelectValue placeholder="All clients" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All clients</SelectItem>
+              {allClients.map((c) => (
+                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <Select
-          value={filterClientId || '__all__'}
-          onValueChange={(v) => setFilterClientId(v === '__all__' ? '' : v)}
-        >
-          <SelectTrigger className="w-52 h-9 text-sm">
-            <SelectValue placeholder="All clients" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="__all__">All clients</SelectItem>
-            {allClients.map((c) => (
-              <SelectItem key={c.id} value={c.id}>
-                {c.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="space-y-1">
+          <Select
+            value={filterServiceId || '__all__'}
+            onValueChange={(v) => setFilterServiceId(v === '__all__' ? '' : v)}
+          >
+            <SelectTrigger className="w-48 h-8 text-sm">
+              <SelectValue placeholder="All services" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="__all__">All services</SelectItem>
+              {allServices.map((s) => (
+                <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
         {hasFilter && (
           <Button
             variant="ghost"
             size="sm"
-            className="h-9 gap-1.5 text-muted-foreground"
+            className="h-8 gap-1 text-muted-foreground"
             onClick={() => {
-              setSearch('')
               setFilterClientId('')
+              setFilterServiceId('')
             }}
           >
             <X className="h-3.5 w-3.5" />

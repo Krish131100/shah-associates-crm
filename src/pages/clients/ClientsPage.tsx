@@ -11,6 +11,7 @@ import {
   Edit2,
   PowerOff,
   Power,
+  Check,
 } from 'lucide-react'
 import {
   useClients,
@@ -21,6 +22,7 @@ import {
   type ClientWithManager,
   type ClientInput,
 } from '@/hooks/useClients'
+import { useActiveServices, useBulkAssignServices } from '@/hooks/useServices'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -255,10 +257,13 @@ function ClientFormDialog({
 }) {
   const createClient = useCreateClient()
   const updateClient = useUpdateClient()
+  const bulkAssign = useBulkAssignServices()
+  const { data: activeServices = [] } = useActiveServices()
+
   const [form, setForm] = useState<FormState>(EMPTY_FORM)
   const [errors, setErrors] = useState<Partial<FormState>>({})
+  const [selectedServiceIds, setSelectedServiceIds] = useState<Set<string>>(new Set())
 
-  // Sync form when dialog opens or editing client changes
   const syncForm = (client: ClientWithManager | null) => {
     if (client) {
       setForm({
@@ -273,18 +278,18 @@ function ClientFormDialog({
     setErrors({})
   }
 
-  // Use a ref-like approach: sync when open changes
   const [lastOpen, setLastOpen] = useState(false)
   if (open !== lastOpen) {
     setLastOpen(open)
-    if (open) syncForm(editingClient)
+    if (open) {
+      syncForm(editingClient)
+      setSelectedServiceIds(new Set())
+    }
   }
 
   function validate(): boolean {
     const e: Partial<FormState> = {}
-    if (!form.business_name.trim()) {
-      e.business_name = 'Business name is required'
-    }
+    if (!form.business_name.trim()) e.business_name = 'Business name is required'
     if (!form.client_code.trim()) {
       e.client_code = 'Client code is required'
     } else if (!/^[A-Za-z0-9_-]+$/.test(form.client_code.trim())) {
@@ -292,6 +297,23 @@ function ClientFormDialog({
     }
     setErrors(e)
     return Object.keys(e).length === 0
+  }
+
+  function toggleService(id: string) {
+    setSelectedServiceIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  function toggleAll() {
+    if (selectedServiceIds.size === activeServices.length) {
+      setSelectedServiceIds(new Set())
+    } else {
+      setSelectedServiceIds(new Set(activeServices.map((s) => s.id)))
+    }
   }
 
   function handleSubmit(e: React.FormEvent) {
@@ -308,116 +330,190 @@ function ClientFormDialog({
     if (editingClient) {
       updateClient.mutate({ id: editingClient.id, ...input }, { onSuccess: onClose })
     } else {
-      createClient.mutate(input, { onSuccess: onClose })
+      createClient.mutate(input, {
+        onSuccess: (newClient) => {
+          if (selectedServiceIds.size > 0) {
+            bulkAssign.mutate(
+              { client_id: newClient.id, service_ids: [...selectedServiceIds] },
+              { onSuccess: onClose }
+            )
+          } else {
+            onClose()
+          }
+        },
+      })
     }
   }
 
-  const isPending = createClient.isPending || updateClient.isPending
+  const isPending = createClient.isPending || updateClient.isPending || bulkAssign.isPending
   const isEditing = !!editingClient
+  const allSelected = activeServices.length > 0 && selectedServiceIds.size === activeServices.length
+
+  const showServices = !isEditing && activeServices.length > 0
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className={showServices ? 'sm:max-w-2xl' : 'sm:max-w-md'}>
         <DialogHeader>
           <DialogTitle>{isEditing ? 'Edit Client' : 'Add New Client'}</DialogTitle>
           <DialogDescription>
             {isEditing
               ? 'Update the client information below.'
-              : 'Fill in the details to add a new client.'}
+              : 'Fill in the details and optionally assign services.'}
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4 pt-1">
-          {/* Business Name */}
-          <div className="space-y-1.5">
-            <Label htmlFor="cf_business_name">
-              Business Name <span className="text-red-500">*</span>
-            </Label>
-            <Input
-              id="cf_business_name"
-              placeholder="e.g. ABC Enterprises Pvt. Ltd."
-              value={form.business_name}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, business_name: e.target.value }))
-              }
-              className={errors.business_name ? 'border-red-400 focus-visible:ring-red-300' : ''}
-            />
-            {errors.business_name && (
-              <p className="text-xs text-red-500">{errors.business_name}</p>
+        <form onSubmit={handleSubmit} noValidate className="pt-1">
+          <div className={showServices ? 'grid grid-cols-2 gap-x-6 gap-y-0' : 'space-y-4'}>
+
+            {/* ── Left column: client fields ─────────────────────────── */}
+            <div className="space-y-4">
+              {/* Business Name */}
+              <div className="space-y-1.5">
+                <Label htmlFor="cf_business_name">
+                  Business Name <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="cf_business_name"
+                  placeholder="e.g. ABC Enterprises Pvt. Ltd."
+                  value={form.business_name}
+                  onChange={(e) => setForm((f) => ({ ...f, business_name: e.target.value }))}
+                  className={errors.business_name ? 'border-red-400 focus-visible:ring-red-300' : ''}
+                />
+                {errors.business_name && (
+                  <p className="text-xs text-red-500">{errors.business_name}</p>
+                )}
+              </div>
+
+              {/* Client Code */}
+              <div className="space-y-1.5">
+                <Label htmlFor="cf_client_code">
+                  Client Code <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="cf_client_code"
+                  placeholder="e.g. ABC001"
+                  value={form.client_code}
+                  onChange={(e) =>
+                    setForm((f) => ({ ...f, client_code: e.target.value.toUpperCase() }))
+                  }
+                  className={`font-mono ${errors.client_code ? 'border-red-400 focus-visible:ring-red-300' : ''}`}
+                />
+                {errors.client_code ? (
+                  <p className="text-xs text-red-500">{errors.client_code}</p>
+                ) : (
+                  <p className="text-xs text-gray-400">Letters, numbers, hyphens only.</p>
+                )}
+              </div>
+
+              {/* Contact Person */}
+              <div className="space-y-1.5">
+                <Label htmlFor="cf_contact_person">Contact Person</Label>
+                <Input
+                  id="cf_contact_person"
+                  placeholder="e.g. Rajesh Shah"
+                  value={form.contact_person}
+                  onChange={(e) => setForm((f) => ({ ...f, contact_person: e.target.value }))}
+                />
+              </div>
+
+              {/* Account Manager */}
+              <div className="space-y-1.5">
+                <Label htmlFor="cf_account_manager">Account Manager</Label>
+                <Select
+                  value={form.account_manager_id || '__none__'}
+                  onValueChange={(v) =>
+                    setForm((f) => ({
+                      ...f,
+                      account_manager_id: v === '__none__' ? '' : v,
+                    }))
+                  }
+                >
+                  <SelectTrigger id="cf_account_manager">
+                    <SelectValue placeholder="Not assigned" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">
+                      <span className="text-gray-400">Not assigned</span>
+                    </SelectItem>
+                    {profiles.map((p) => (
+                      <SelectItem key={p.id} value={p.id}>
+                        {p.full_name || p.email}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* ── Right column: services ─────────────────────────────── */}
+            {showServices && (
+              <div className="flex flex-col gap-2">
+                <div className="flex items-center justify-between">
+                  <Label>
+                    Assign Services{' '}
+                    <span className="text-gray-400 font-normal text-xs">(optional)</span>
+                  </Label>
+                  <button
+                    type="button"
+                    onClick={toggleAll}
+                    className="text-xs font-medium text-indigo-600 hover:text-indigo-800 transition-colors"
+                  >
+                    {allSelected ? 'Deselect all' : 'Select all'}
+                  </button>
+                </div>
+                <div className="border border-gray-200 rounded-lg overflow-y-auto flex-1 min-h-[180px]">
+                  {activeServices.map((s, i) => {
+                    const checked = selectedServiceIds.has(s.id)
+                    const freqColor =
+                      s.frequency === 'monthly'
+                        ? 'bg-indigo-50 text-indigo-700'
+                        : s.frequency === 'yearly'
+                        ? 'bg-amber-50 text-amber-700'
+                        : 'bg-slate-50 text-slate-600'
+                    return (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => toggleService(s.id)}
+                        className={`w-full flex items-center gap-2.5 px-3 py-2.5 text-left transition-colors ${
+                          i < activeServices.length - 1 ? 'border-b border-gray-100' : ''
+                        } ${checked ? 'bg-indigo-50/60' : 'hover:bg-gray-50'}`}
+                      >
+                        <div
+                          className={`w-4 h-4 rounded border-2 flex-shrink-0 flex items-center justify-center transition-colors ${
+                            checked ? 'bg-indigo-600 border-indigo-600' : 'border-gray-300 bg-white'
+                          }`}
+                        >
+                          {checked && <Check className="w-2.5 h-2.5 text-white" />}
+                        </div>
+                        <span className="text-sm font-medium text-gray-800 flex-1 min-w-0 truncate">
+                          {s.name}
+                        </span>
+                        <span className={`text-xs px-2 py-0.5 rounded font-medium flex-shrink-0 ${freqColor}`}>
+                          {s.frequency === 'monthly'
+                            ? 'Monthly'
+                            : s.frequency === 'yearly'
+                            ? 'Yearly'
+                            : 'One-time'}
+                        </span>
+                      </button>
+                    )
+                  })}
+                </div>
+                {selectedServiceIds.size > 0 ? (
+                  <p className="text-xs text-indigo-600 font-medium">
+                    {selectedServiceIds.size} service{selectedServiceIds.size !== 1 ? 's' : ''} selected
+                  </p>
+                ) : (
+                  <p className="text-xs text-gray-400">Check services to assign on creation.</p>
+                )}
+              </div>
             )}
           </div>
 
-          {/* Client Code */}
-          <div className="space-y-1.5">
-            <Label htmlFor="cf_client_code">
-              Client Code <span className="text-red-500">*</span>
-            </Label>
-            <Input
-              id="cf_client_code"
-              placeholder="e.g. ABC001"
-              value={form.client_code}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, client_code: e.target.value.toUpperCase() }))
-              }
-              className={`font-mono ${errors.client_code ? 'border-red-400 focus-visible:ring-red-300' : ''}`}
-            />
-            {errors.client_code ? (
-              <p className="text-xs text-red-500">{errors.client_code}</p>
-            ) : (
-              <p className="text-xs text-gray-400">
-                Unique identifier — letters, numbers, hyphens only.
-              </p>
-            )}
-          </div>
-
-          {/* Contact Person */}
-          <div className="space-y-1.5">
-            <Label htmlFor="cf_contact_person">Contact Person</Label>
-            <Input
-              id="cf_contact_person"
-              placeholder="e.g. Rajesh Shah"
-              value={form.contact_person}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, contact_person: e.target.value }))
-              }
-            />
-          </div>
-
-          {/* Account Manager */}
-          <div className="space-y-1.5">
-            <Label htmlFor="cf_account_manager">Account Manager</Label>
-            <Select
-              value={form.account_manager_id || '__none__'}
-              onValueChange={(v) =>
-                setForm((f) => ({
-                  ...f,
-                  account_manager_id: v === '__none__' ? '' : v,
-                }))
-              }
-            >
-              <SelectTrigger id="cf_account_manager">
-                <SelectValue placeholder="Not assigned" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">
-                  <span className="text-gray-400">Not assigned</span>
-                </SelectItem>
-                {profiles.map((p) => (
-                  <SelectItem key={p.id} value={p.id}>
-                    {p.full_name || p.email}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <DialogFooter className="pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={onClose}
-              disabled={isPending}
-            >
+          <DialogFooter className="pt-5">
+            <Button type="button" variant="outline" onClick={onClose} disabled={isPending}>
               Cancel
             </Button>
             <Button type="submit" disabled={isPending}>

@@ -2,19 +2,20 @@ import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   Users, Briefcase, Clock, DollarSign, CheckSquare, Users2,
-  Building2, PanelLeftClose, PanelLeftOpen, LogOut,
+  Building2, PanelLeftClose, PanelLeftOpen, LogOut, LayoutDashboard,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { supabase } from '@/supabase'
 import { useAuth } from '@/context/AuthContext'
 
 const navItems = [
-  { to: '/clients',       icon: Users,       label: 'Clients' },
-  { to: '/services',      icon: Briefcase,   label: 'Services' },
-  { to: '/time-tracking', icon: Clock,       label: 'Time Tracking' },
-  { to: '/fees',          icon: DollarSign,  label: 'Fees Tracker' },
-  { to: '/tasks',         icon: CheckSquare, label: 'Task Tracker' },
-  { to: '/team',          icon: Users2,      label: 'Team' },
+  { to: '/dashboard',     icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/clients',       icon: Users,           label: 'Clients' },
+  { to: '/services',      icon: Briefcase,       label: 'Services' },
+  { to: '/time-tracking', icon: Clock,           label: 'Time Tracking' },
+  { to: '/fees',          icon: DollarSign,      label: 'Fees Tracker' },
+  { to: '/tasks',         icon: CheckSquare,     label: 'Task Tracker' },
+  { to: '/team',          icon: Users2,          label: 'Team' },
 ]
 
 function Tip({ label, children }: { label: string; children: React.ReactNode }) {

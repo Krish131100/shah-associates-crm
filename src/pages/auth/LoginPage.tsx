@@ -7,31 +7,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
-type Mode = 'signin' | 'signup'
-
 export default function LoginPage() {
   const navigate = useNavigate()
-  const [mode, setMode] = useState<Mode>('signin')
   const [loading, setLoading] = useState(false)
-  const [emailSent, setEmailSent] = useState(false)
   const [showPw, setShowPw] = useState(false)
-  const [showConfirmPw, setShowConfirmPw] = useState(false)
-
-  const [fullName, setFullName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-
-  const switchMode = (next: Mode) => {
-    setMode(next)
-    setFullName('')
-    setEmail('')
-    setPassword('')
-    setConfirmPassword('')
-    setEmailSent(false)
-    setShowPw(false)
-    setShowConfirmPw(false)
-  }
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -42,31 +23,6 @@ export default function LoginPage() {
       setLoading(false)
     } else {
       navigate('/')
-    }
-  }
-
-  const handleSignUp = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (password !== confirmPassword) {
-      toast.error('Passwords do not match.')
-      return
-    }
-    setLoading(true)
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: { data: { full_name: fullName.trim() } },
-    })
-    if (error) {
-      toast.error(error.message)
-      setLoading(false)
-      return
-    }
-    if (data.session) {
-      navigate('/')
-    } else {
-      setEmailSent(true)
-      setLoading(false)
     }
   }
 
@@ -138,203 +94,65 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {emailSent ? (
-            /* ── Email confirmation sent ── */
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-2xl font-bold text-gray-900">Check your email</h2>
-                <p className="mt-2 text-sm text-gray-500 leading-relaxed">
-                  We sent a confirmation link to{' '}
-                  <span className="font-medium text-gray-800">{email}</span>.
-                  Click it to activate your account.
-                </p>
-              </div>
-              <Button variant="outline" onClick={() => switchMode('signin')} className="w-full h-11">
-                Back to sign in
-              </Button>
-            </div>
-          ) : (
-            <div className="space-y-7">
-              {/* Heading */}
-              <div>
-                <h2 className="text-2xl font-bold text-gray-900">
-                  {mode === 'signin' ? 'Welcome back' : 'Create account'}
-                </h2>
-                <p className="mt-1.5 text-sm text-gray-500">
-                  {mode === 'signin'
-                    ? 'Sign in to your practice management account'
-                    : 'Set up your team account to get started'}
-                </p>
-              </div>
-
-              {/* ── Sign in form ── */}
-              {mode === 'signin' ? (
-                <form onSubmit={handleSignIn} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="email" className="text-gray-700 text-xs font-semibold uppercase tracking-wide">
-                      Email address
-                    </Label>
-                    <Input
-                      id="email"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      required
-                      autoFocus
-                      className="h-11 text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="password" className="text-gray-700 text-xs font-semibold uppercase tracking-wide">
-                      Password
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="password"
-                        type={showPw ? 'text' : 'password'}
-                        placeholder="Enter your password"
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
-                        required
-                        className="h-11 text-sm pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPw(!showPw)}
-                        tabIndex={-1}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                      >
-                        {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <Button type="submit" className="w-full h-11 text-sm font-medium" disabled={loading}>
-                    {loading ? 'Signing in…' : 'Sign in'}
-                  </Button>
-                </form>
-              ) : (
-                /* ── Sign up form ── */
-                <form onSubmit={handleSignUp} className="space-y-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="full-name" className="text-gray-700 text-xs font-semibold uppercase tracking-wide">
-                      Full name
-                    </Label>
-                    <Input
-                      id="full-name"
-                      type="text"
-                      placeholder="Smit Shah"
-                      value={fullName}
-                      onChange={e => setFullName(e.target.value)}
-                      required
-                      autoFocus
-                      className="h-11 text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="signup-email" className="text-gray-700 text-xs font-semibold uppercase tracking-wide">
-                      Email address
-                    </Label>
-                    <Input
-                      id="signup-email"
-                      type="email"
-                      placeholder="you@example.com"
-                      value={email}
-                      onChange={e => setEmail(e.target.value)}
-                      required
-                      className="h-11 text-sm"
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="signup-password" className="text-gray-700 text-xs font-semibold uppercase tracking-wide">
-                      Password
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="signup-password"
-                        type={showPw ? 'text' : 'password'}
-                        placeholder="Min. 6 characters"
-                        value={password}
-                        onChange={e => setPassword(e.target.value)}
-                        required
-                        minLength={6}
-                        className="h-11 text-sm pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPw(!showPw)}
-                        tabIndex={-1}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                      >
-                        {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="confirm-password" className="text-gray-700 text-xs font-semibold uppercase tracking-wide">
-                      Confirm password
-                    </Label>
-                    <div className="relative">
-                      <Input
-                        id="confirm-password"
-                        type={showConfirmPw ? 'text' : 'password'}
-                        placeholder="Repeat password"
-                        value={confirmPassword}
-                        onChange={e => setConfirmPassword(e.target.value)}
-                        required
-                        minLength={6}
-                        className="h-11 text-sm pr-10"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPw(!showConfirmPw)}
-                        tabIndex={-1}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
-                      >
-                        {showConfirmPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
-                  </div>
-
-                  <Button type="submit" className="w-full h-11 text-sm font-medium" disabled={loading}>
-                    {loading ? 'Creating account…' : 'Create account'}
-                  </Button>
-                </form>
-              )}
-
-              {/* Mode toggle link */}
-              <p className="text-center text-sm text-gray-500">
-                {mode === 'signin' ? (
-                  <>
-                    Need an account?{' '}
-                    <button
-                      type="button"
-                      onClick={() => switchMode('signup')}
-                      className="font-semibold text-indigo-600 hover:text-indigo-500 transition-colors"
-                    >
-                      Create one
-                    </button>
-                  </>
-                ) : (
-                  <>
-                    Already have an account?{' '}
-                    <button
-                      type="button"
-                      onClick={() => switchMode('signin')}
-                      className="font-semibold text-indigo-600 hover:text-indigo-500 transition-colors"
-                    >
-                      Sign in
-                    </button>
-                  </>
-                )}
+          <div className="space-y-7">
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Welcome back</h2>
+              <p className="mt-1.5 text-sm text-gray-500">
+                Sign in to your practice management account
               </p>
             </div>
-          )}
+
+            <form onSubmit={handleSignIn} className="space-y-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="email" className="text-gray-700 text-xs font-semibold uppercase tracking-wide">
+                  Email address
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
+                  required
+                  autoFocus
+                  className="h-11 text-sm"
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="password" className="text-gray-700 text-xs font-semibold uppercase tracking-wide">
+                  Password
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPw ? 'text' : 'password'}
+                    placeholder="Enter your password"
+                    value={password}
+                    onChange={e => setPassword(e.target.value)}
+                    required
+                    className="h-11 text-sm pr-10"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPw(!showPw)}
+                    tabIndex={-1}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    {showPw ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <Button type="submit" className="w-full h-11 text-sm font-medium" disabled={loading}>
+                {loading ? 'Signing in…' : 'Sign in'}
+              </Button>
+            </form>
+
+            <p className="text-center text-xs text-gray-400">
+              Access is by invitation only. Contact your administrator to join.
+            </p>
+          </div>
         </div>
       </div>
     </div>

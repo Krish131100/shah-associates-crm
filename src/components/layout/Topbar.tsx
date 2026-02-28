@@ -2,6 +2,7 @@ import { useLocation } from 'react-router-dom'
 import { useAuth } from '@/context/AuthContext'
 
 const PAGE_TITLES: Record<string, string> = {
+  '/dashboard':     'Dashboard',
   '/clients':       'Clients',
   '/services':      'Services',
   '/time-tracking': 'Time Tracking',

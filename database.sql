@@ -19,19 +19,28 @@ $$;
 
 -- ─────────────────────────────────────────────────────────────
 -- 1. PROFILES
---    One row per team member, synced from auth.users on signup.
+--    One row per team member, auto-created from auth.users.
+--    Roles:
+--      'admin'     — full access, can invite & deactivate members
+--      'sub_admin' — full data access, cannot manage team
+--
+--    Admin users are created directly in Supabase Auth dashboard,
+--    then their profile role is updated to 'admin' in Table Editor.
+--    Sub-admins are invited via the Team page (Edge Function).
 -- ─────────────────────────────────────────────────────────────
 create table if not exists profiles (
   id          uuid        primary key references auth.users(id) on delete cascade,
   email       text        not null,
   full_name   text        not null,
-  role        text        not null default 'member'
-                          check (role in ('owner', 'member')),
+  role        text        not null default 'sub_admin'
+                          check (role in ('admin', 'sub_admin')),
   is_active   boolean     not null default true,
   created_at  timestamptz not null default now()
 );
 
--- Auto-create a profile row whenever a new user is added in Supabase Auth
+-- Auto-create a profile row whenever a new user is added in Supabase Auth.
+-- When inviting via Edge Function, full_name and role='sub_admin' are passed
+-- in raw_user_meta_data so the trigger picks them up automatically.
 create or replace function handle_new_user()
 returns trigger language plpgsql security definer set search_path = public as $$
 begin
@@ -40,7 +49,7 @@ begin
     new.id,
     new.email,
     coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email, '@', 1)),
-    coalesce(new.raw_user_meta_data->>'role', 'member')
+    coalesce(new.raw_user_meta_data->>'role', 'sub_admin')
   )
   on conflict (id) do nothing;
   return new;
