@@ -13,7 +13,7 @@ import {
   Hash,
   Briefcase,
   AlertCircle,
-  IndianRupee,
+  DollarSign,
   CheckSquare,
   Plus,
   Trash2,
@@ -232,7 +232,7 @@ function AssignServiceDialog({
                 <div className="rounded-lg bg-indigo-50/60 border border-indigo-100 px-3 py-2 text-xs text-indigo-700">
                   Default fee:{' '}
                   <span className="font-semibold">
-                    ₹{selectedService.default_fee.toLocaleString('en-IN')}
+                    ${selectedService.default_fee.toLocaleString('en-US')}
                   </span>{' '}
                   · {selectedService.frequency === 'one_time' ? 'One-time' : selectedService.frequency === 'monthly' ? 'Monthly' : 'Yearly'}
                 </div>
@@ -242,7 +242,7 @@ function AssignServiceDialog({
                 <Label htmlFor="asd_custom_fee">Custom Fee (optional)</Label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 pointer-events-none font-medium">
-                    ₹
+                    $
                   </span>
                   <Input
                     id="asd_custom_fee"
@@ -642,7 +642,7 @@ export default function ClientDetailPage() {
         <div className="bg-white rounded-xl border border-gray-100 shadow-sm p-5">
           <div className="flex items-center gap-3 mb-3">
             <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center flex-shrink-0">
-              <IndianRupee className="w-4 h-4 text-emerald-600" />
+              <DollarSign className="w-4 h-4 text-emerald-600" />
             </div>
             <div>
               <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
@@ -779,7 +779,7 @@ export default function ClientDetailPage() {
                     Frequency
                   </th>
                   <th className="text-right text-xs font-semibold text-gray-400 uppercase tracking-wide px-5 py-3">
-                    Fee (₹)
+                    Fee ($)
                   </th>
                   <th className="text-left text-xs font-semibold text-gray-400 uppercase tracking-wide px-5 py-3">
                     Status
@@ -823,7 +823,7 @@ export default function ClientDetailPage() {
                         {fee != null ? (
                           <>
                             <span className="font-semibold text-gray-900">
-                              ₹{fee.toLocaleString('en-IN')}
+                              ${fee.toLocaleString('en-US')}
                             </span>
                             {cs.custom_fee != null && (
                               <span className="text-xs text-indigo-500 ml-1.5 font-normal">

@@ -208,7 +208,7 @@ function ServiceRow({
       {/* Default Fee */}
       <td className="px-5 py-3.5 text-right">
         <span className="text-sm font-semibold text-gray-900">
-          ₹{service.default_fee.toLocaleString('en-IN')}
+          ${service.default_fee.toLocaleString('en-US')}
         </span>
       </td>
 
@@ -433,7 +433,7 @@ function ServiceFormDialog({
             </Label>
             <div className="relative">
               <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-500 font-medium pointer-events-none">
-                ₹
+                $
               </span>
               <Input
                 id="sf_fee"
