@@ -31,4 +31,5 @@ lerna-debug.log*
 
 CLAUDE.md
 
-
+# Supabase CLI local metadata — project-specific, not for version control
+supabase/.temp/
